@@ -59,3 +59,10 @@ test('the bridge for apps from before stays at least three months, the same date
   assert.equal(LEGACY_UNTIL, updater.LEGACY_UNTIL);
   assert.ok(LEGACY_UNTIL >= '2027-03-13');
 });
+
+test('stale: a rolling release keeps only the new build, and the logins helper zips', async () => {
+  const { stale } = await import('./desktop-files.mjs');
+  const have = ['Taskdesk-darwin-arm64.zip', 'RELEASES-darwin-arm64.json', 'TaskdeskSetup.exe', 'taskdesk-0.5.199-full.nupkg', 'taskdesk-0.5.200-full.nupkg', 'TaskdeskLogins-abc-darwin-arm64.zip', 'RELEASES.json'];
+  const now = new Set(['TaskdeskSetup.exe', 'taskdesk-0.5.200-full.nupkg', 'SHA256SUMS']);
+  assert.deepEqual(stale(have, now), ['Taskdesk-darwin-arm64.zip', 'RELEASES-darwin-arm64.json', 'taskdesk-0.5.199-full.nupkg', 'RELEASES.json']);
+});

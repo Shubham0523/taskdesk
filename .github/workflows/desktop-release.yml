@@ -502,8 +502,16 @@ jobs:
           mkdir ../build && cp "${files[@]}" SHA256SUMS SHA256SUMS.asc ../build/
           # The build is an annotated tag (no release): its message names the run whose artifact holds the files.
           msg="$(node --input-type=module -e "import { tagMessage } from './../src/scripts/desktop-files.mjs'; process.stdout.write(tagMessage({ shown: process.argv[1], commit: process.env.GITHUB_SHA, run: Number(process.env.GITHUB_RUN_ID), fingerprint: process.argv[2], mac: process.argv[3] === 'true', branch: process.argv[4] }))" "$shown" "${{ needs.decide.outputs.fingerprint }}" "$mac" "${{ needs.decide.outputs.hotfix_branch }}")"
-          obj="$(gh api "repos/$R/git/tags" -f tag="$tag" -f message="$msg" -f object="$GITHUB_SHA" -f type=commit --jq .sha)"
-          gh api "repos/$R/git/refs" -f ref="refs/tags/$tag" -f sha="$obj" >/dev/null
+          # A re-run of this job finds its own tag: going on is fine when it is on this commit.
+          have="$(gh api "repos/$R/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null || true)"
+          if [ -n "$have" ]; then
+            on="$(gh api "repos/$R/git/tags/$have" --jq .object.sha 2>/dev/null || echo "$have")"
+            [ "$on" = "$GITHUB_SHA" ] || { echo "::error::$tag exists already on $on, not on this commit."; exit 1; }
+            echo "$tag exists already on this commit (a re-run)."
+          else
+            obj="$(gh api "repos/$R/git/tags" -f tag="$tag" -f message="$msg" -f object="$GITHUB_SHA" -f type=commit --jq .sha)"
+            gh api "repos/$R/git/refs" -f ref="refs/tags/$tag" -f sha="$obj" >/dev/null
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "shown=$shown" >> "$GITHUB_OUTPUT"
           echo "Tagged $tag ($shown, macOS: $mac)" >> "$GITHUB_STEP_SUMMARY"
@@ -553,16 +561,6 @@ jobs:
           fi
           node src/scripts/desktop-files.mjs put --release desktop-edge --tag "$TAG" --dir build --replace
           echo "desktop-edge → $TAG" >> "$GITHUB_STEP_SUMMARY"
-          # The bridge for apps from before (they read desktop-v<version> releases; until LEGACY_UNTIL in
-          # scripts/desktop-files.mjs): the first build made this way gets a release of its own, once. Apps on edge
-          # update to it at once, and desktop-channel.yml points desktop-beta / desktop-stable at it.
-          until="$(node --input-type=module -e "import { LEGACY_UNTIL } from './src/scripts/desktop-files.mjs'; console.log(LEGACY_UNTIL)")"
-          if [[ ! "$(date -u +%F)" > "$until" ]] && [ -z "$(gh release list -R "$R" --limit 200 --json name --jq '.[] | select(.name | startswith("Taskdesk desktop bridge")) | .name')" ]; then
-            notes="$(printf 'Only for desktop apps installed before the betas and releases (v…) carried the desktop files: they update to this build once, and from then on follow their channel on the v… releases. Not a download: take the newest release.\n\n<!-- bridge -->\n')"
-            gh release create "$TAG" -R "$R" --title "Taskdesk desktop bridge (${TAG#desktop-v})" --notes "$notes" --latest=false
-            node src/scripts/desktop-files.mjs put --release "$TAG" --tag "$TAG" --dir build
-            echo "Made the bridge $TAG for apps from before." >> "$GITHUB_STEP_SUMMARY"
-          fi
       - name: Release app token failed
         # RELEASE_APP_CLIENT_ID is set, but no app token could be made (a wrong ID or key, the app not installed on
         # this repository, GitHub down). The tag above went on with the fallback; this makes the broken setup visible

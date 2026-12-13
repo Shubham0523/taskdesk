@@ -442,7 +442,7 @@ test('releaseSource: edge takes desktop-edge, beta the betas and releases, stabl
   const api = 'https://api.github.com/repos/o/r';
   const withBuild = (tag, v, extra = {}) => ({ tag_name: tag, body: `Notes.\n<!-- desktop: desktop-v${v} -->`, assets: [{ name: 'RELEASES' }], ...extra });
   const routes = {
-    [`${api}/releases?per_page=30`]: [
+    [`${api}/releases?per_page=100`]: [
       withBuild('v0.5.0-beta.2', '0.5.61', { prerelease: true }),
       { tag_name: 'v0.5.0-beta.1', prerelease: true, body: 'No desktop files (before the v… releases carried them).' },
       withBuild('v0.4.1', '0.4.70'),
@@ -469,6 +469,19 @@ test('releaseSource: edge takes desktop-edge, beta the betas and releases, stabl
   assert.deepEqual(await none('stable'), []);
   assert.deepEqual(await none('edge'), []);
   assert.equal(await none.pointer('beta'), null);
+  // a stable promoted from an older commit sits on a later page of the list; the pointers of before until the first
+  const many = Array.from({ length: 100 }, (_, i) => ({ tag_name: `desktop-v0.5.${300 - i}`, assets: [{ name: 'RELEASES' }] }));
+  const paged = releaseSource({ fetch: fakeGitHub({
+    [`${api}/releases?per_page=100`]: many,
+    [`${api}/releases?per_page=100&page=2`]: [withBuild('v0.4.1', '0.4.70')],
+    [`${api}/releases/tags/desktop-beta`]: { tag_name: 'desktop-beta', prerelease: true, body: '<!-- desktop: desktop-v0.5.163 -->' },
+  }).fetch, repo: 'o/r' });
+  assert.deepEqual((await paged('stable')).map((r) => r.tag_name), ['v0.4.1']);
+  assert.equal(await paged.pointer('stable'), 'desktop-v0.4.70');
+  assert.equal(await paged.pointer('beta'), 'desktop-v0.4.70', 'a stable counts for beta too');
+  const before = releaseSource({ fetch: fakeGitHub({ [`${api}/releases/tags/desktop-beta`]: { tag_name: 'desktop-beta', prerelease: true, body: '<!-- desktop: desktop-v0.5.163 -->' } }).fetch, repo: 'o/r' });
+  assert.equal(await before.pointer('beta'), 'desktop-v0.5.163', 'before the first beta with files: the pointer of before');
+  assert.equal(await before.pointer('stable'), null);
 });
 
 test('releaseSource sends the ETag again and reuses the answer of a 304', async () => {
@@ -630,7 +643,7 @@ test('hotfix desktop builds: a release/X.Y release is a lower build, so apps on 
   const api = 'https://api.github.com/repos/o/r';
   const src = releaseSource({
     fetch: fakeGitHub({
-      [`${api}/releases?per_page=30`]: [
+      [`${api}/releases?per_page=100`]: [
         { tag_name: 'v0.4.1', body: '<!-- desktop: desktop-v0.4.215 -->', assets: [{ name: 'RELEASES' }] },
         { tag_name: 'v0.5.0', body: '<!-- desktop: desktop-v0.5.200 -->', assets: [{ name: 'RELEASES' }] },
       ],

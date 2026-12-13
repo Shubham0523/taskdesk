@@ -399,9 +399,10 @@ always move together. The shown version is `package.json`'s with the build, "0.5
 stays `0.5.230`: Squirrel and the package managers need a number that only rises.
 
 **Apps from before (until 2027-03-31).** Apps installed before this scheme look only at `desktop-v…` releases with a
-`RELEASES` file and at the pointer releases `desktop-beta` / `desktop-stable`. They get a bridge: the first new build
-on edge, or the first promoted one, also gets one release of its own, `desktop-v<version>`, titled "Taskdesk desktop
-bridge" and marked `<!-- bridge -->` (made once, never "Latest"), and the pointers' notes name it. Such an app
+`RELEASES` file and at the pointer releases `desktop-beta` / `desktop-stable`. They get a bridge: each build a promotion
+puts on beta or stable also gets a release of its own, `desktop-v<version>`, titled "Taskdesk desktop bridge" and
+marked `<!-- bridge -->` (made once per build, never "Latest"; never for an edge build no channel took), and that
+channel's pointer names it. Such an app
 updates to the bridge once and from then on reads the `v…` releases. `LEGACY_UNTIL` in `electron/updater.cjs` and
 `scripts/desktop-files.mjs` (the same date, tested) ends it: after it, remove the bridge steps of both workflows and
 the pointer reading of the updater. The old `desktop-v…` releases stay until a maintainer cleans them up by hand.

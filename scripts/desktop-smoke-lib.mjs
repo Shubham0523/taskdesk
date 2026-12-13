@@ -45,7 +45,9 @@ export function releaseArch(platform, arch) {
  *   - the rolling pre-release desktop-edge (kind "edge"),
  *   - the service releases vX.Y.Z-beta.N ("beta") and vX.Y.Z ("stable"),
  * each naming its build in the body (<!-- desktop: desktop-v<version> -->, electron/updater.cjs buildOf). Releases
- * desktop-v<version> from before carry their own build's files ("legacy"; pre-releases among them are not builds).
+ * desktop-v<version> from before carry their own build's files ("legacy"; pre-releases among them are not builds). A
+ * bridge release (desktop-v<version> marked <!-- bridge -->, desktop-channel.yml) is such a release of a new build: its
+ * app reads the v… releases, so it is kind "bridge" (an app installed from it updates like a new one).
  * The pointers desktop-beta / desktop-stable / desktop hold fixed-name copies and are never a source here.
  * Returns { tag (the release to download from), technical, version, build, label, assets, kind } or null.
  */
@@ -61,7 +63,7 @@ export function parseReleaseInfo(release) {
     const version = nm ? nm[1] : technical;
     const build = nm && nm[2] !== undefined ? Number(nm[2]) : null;
     const label = build === null ? version : `${version} (build ${build})`;
-    return { tag, technical, version, build, label, assets, kind: 'legacy' };
+    return { tag, technical, version, build, label, assets, kind: /<!--\s*bridge\s*-->/.test(String(release.body || '')) ? 'bridge' : 'legacy' };
   }
   const rt = RELEASE_TAG_RE.exec(tag);
   if (tag !== EDGE_TAG && !rt) return null;
@@ -101,6 +103,9 @@ export function hasPlatformAssets(release, platform, arch) {
   return false;
 }
 
+/** A desktop-v<version> release of its own (from before, or a bridge). */
+const ownRelease = (r) => r.kind === 'legacy' || r.kind === 'bridge';
+
 /** The kinds of release a channel's build comes from (electron/updater.cjs releaseSource). */
 const CHANNEL_KINDS = { edge: ['edge'], beta: ['beta', 'stable'], stable: ['stable'] };
 
@@ -119,7 +124,7 @@ export function selectReleasePair(releases, { platform, arch, channel = 'beta', 
     .map(parseReleaseInfo)
     .filter((r) => r && hasPlatformAssets(r, platform, arch))
     // Oldest first; of one build, a release from before ahead of the new ones, so the newest pick is a new one.
-    .sort((a, b) => compareVersions(a.technical, b.technical) || (a.kind === 'legacy' ? -1 : 0) - (b.kind === 'legacy' ? -1 : 0));
+    .sort((a, b) => compareVersions(a.technical, b.technical) || (ownRelease(a) ? -1 : 0) - (ownRelease(b) ? -1 : 0));
   const where = `${platform}/${releaseArch(platform, arch)}`;
   if (!eligible.length) throw new Error(`No published desktop releases with ${where} assets found.`);
   const newest = (list) => (list.length ? list[list.length - 1] : null);
@@ -134,7 +139,7 @@ export function selectReleasePair(releases, { platform, arch, channel = 'beta', 
   } else {
     target = newest(eligible.filter((r) => kinds.includes(r.kind)));
     if (!target && channel !== 'edge' && pointerTag) target = eligible.find((r) => r.tag === pointerTag) || null;
-    if (!target && channel === 'edge') target = newest(eligible.filter((r) => r.kind === 'legacy'));
+    if (!target && channel === 'edge') target = newest(eligible.filter(ownRelease));
     if (!target) throw new Error(`No ${channel} build with ${where} assets found${pointerTag ? ` (the pointer names ${pointerTag})` : ''}.`);
   }
 

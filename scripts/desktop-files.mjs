@@ -191,6 +191,11 @@ export function fetchFiles(tag, out, repo = REPO) {
  * The files of `dir` onto `release` (uploadOrder; macOS feeds made for that release), then its body's build line.
  * `replace`: files of another build already there go (the rolling desktop-edge: older .nupkg files).
  */
+/** The files of a rolling release that are not the new build's (`now`), except the logins helper zips. */
+export function stale(have, now) {
+  return have.filter((name) => !now.has(name) && !/^TaskdeskLogins-.*\.zip$/.test(name));
+}
+
 export function put({ release, tag, dir, replace = false, repo = REPO }) {
   const version = versionOf(tag);
   if (!version) throw new Error(`${tag} is no desktop build tag.`);
@@ -200,9 +205,12 @@ export function put({ release, tag, dir, replace = false, repo = REPO }) {
   const order = uploadOrder([...files, ...Object.keys(feeds)]);
   for (const f of order) gh(['release', 'upload', release, '-R', repo, '--clobber', path.join(dir, f)]);
   if (replace) {
+    // The rolling release holds one build: every file the new build does not have goes (a macOS zip and feed of an
+    // earlier build when this build's macOS job failed, an old .nupkg), before the build line names the new build.
+    // The logins helper zips stay: each names its helper source, and a checkout asks for its own (scripts/install.sh).
     const now = new Set(order);
     const have = gh(['release', 'view', release, '-R', repo, '--json', 'assets'], { json: true }).assets.map((a) => a.name);
-    for (const old of have) if (!now.has(old) && /-full\.nupkg$/.test(old)) gh(['release', 'delete-asset', release, old, '-R', repo, '--yes']);
+    for (const old of stale(have, now)) gh(['release', 'delete-asset', release, old, '-R', repo, '--yes']);
   }
   const body = gh(['release', 'view', release, '-R', repo, '--json', 'body', '--jq', '.body']);
   gh(['release', 'edit', release, '-R', repo, '--notes-file', '-'], { input: withBuildLine(body, tag) });

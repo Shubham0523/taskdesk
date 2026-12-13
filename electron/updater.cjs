@@ -165,6 +165,8 @@ const BETA_TAG = /^v\d+\.\d+\.\d+-beta\.\d+$/;
 // (they read desktop-v<version> releases and the pointer releases desktop-beta / desktop-stable; LEGACY_UNTIL in
 // scripts/desktop-files.mjs, the same date). After it: delete the bridge step there and these lines.
 const LEGACY_UNTIL = '2027-03-31';
+// How many pages of 100 releases a channel reads at most before it gives up (releaseSource).
+const PAGES = 3;
 
 /**
  * The desktop build a release carries, { version, tag }, else null: the build its body names (a v… release, the
@@ -194,7 +196,8 @@ const versionOfTag = (tag) => (TAG.exec(String(tag || '')) || []).slice(1).join(
  */
 function releaseSource({ fetch, repo = REPO, list = null }) {
   const own = !list;
-  list = list || `https://api.github.com/repos/${repo}/releases?per_page=30`;
+  const base = `https://api.github.com/repos/${repo}/releases`;
+  list = list || `${base}?per_page=100`;
   const cache = new Map();
   const get = async (url) => {
     const c = cache.get(url);
@@ -206,8 +209,10 @@ function releaseSource({ fetch, repo = REPO, list = null }) {
     cache.set(url, { etag: res.headers.get('etag'), data });
     return data;
   };
-  const all = async () => {
-    const l = await get(list);
+  // GitHub orders the list by the date of each release's commit, so a stable promoted from an older commit can sit
+  // below newer betas, builds from before and pointers: further pages are read until the channel finds a release.
+  const page = async (n) => {
+    const l = await get(n === 1 || !own ? list : `${list}&page=${n}`);
     return Array.isArray(l) ? l : [];
   };
   const source = async (channel) => {
@@ -218,8 +223,14 @@ function releaseSource({ fetch, repo = REPO, list = null }) {
       return r && buildOf(r) ? [r] : [];
     }
     const fits = (t) => STABLE_TAG.test(t) || (channel === 'beta' && BETA_TAG.test(t));
-    return (await all()).filter((r) => fits(String(r?.tag_name || '')) && buildOf(r));
+    for (let n = 1; n <= (own ? PAGES : 1); n++) {
+      const l = await page(n);
+      const found = l.filter((r) => fits(String(r?.tag_name || '')) && buildOf(r));
+      if (found.length || l.length < 100) return found;
+    }
+    return [];
   };
+  const all = () => page(1);
   // The build a channel has now (firstChannel, ownChannel): the newest build of stable or beta, as desktop-v<version>.
   source.pointer = async (name) => {
     let best = null;
@@ -227,7 +238,12 @@ function releaseSource({ fetch, repo = REPO, list = null }) {
       const b = buildOf(r);
       if (b && (!best || newer(b.version, best.version))) best = b;
     }
-    return best ? best.tag : null;
+    if (best) return best.tag;
+    // Until a beta or stable carries the desktop files (and until LEGACY_UNTIL), the pointer releases of before name
+    // the channel's build, so a new install from the Beta links still starts on beta.
+    if (new Date().toISOString().slice(0, 10) > LEGACY_UNTIL) return null;
+    const p = own ? await get(`${base}/tags/desktop-${name}`) : (await all()).find((r) => r?.tag_name === `desktop-${name}`);
+    return pointerTag(p) || null;
   };
   return source;
 }

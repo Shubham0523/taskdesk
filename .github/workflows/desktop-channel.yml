@@ -13,9 +13,9 @@ name: Desktop channel
 #     repositories (the apt index on `desktop`, the dnf repodata through the website, both pointing into the service
 #     release); then clean Ubuntu and Fedora containers install it from them.
 #   - Until LEGACY_UNTIL (scripts/desktop-files.mjs): the apps from before the v… releases carried the desktop files
-#     read desktop-v<version> releases and the pointer releases desktop-beta / desktop-stable. They get one bridge: the
-#     first build promoted this way also gets a release of its own (desktop-v<version>, marked <!-- bridge -->, made
-#     once), and the pointers name it. Such an app updates to the bridge once and from then on reads the v… releases.
+#     read desktop-v<version> releases and the pointer releases desktop-beta / desktop-stable. They get a bridge: each
+#     build promoted this way also gets a release of its own (desktop-v<version>, marked <!-- bridge -->, made once per
+#     build), and the channel's pointer names it. Such an app updates to the bridge once and from then on reads the v… releases.
 # Builds that are not promoted stay on edge (the rolling pre-release desktop-edge).
 on:
   workflow_call:
@@ -122,26 +122,22 @@ jobs:
         # Remove after LEGACY_UNTIL (scripts/desktop-files.mjs, electron/updater.cjs): the apps from before the v…
         # releases carried the desktop files read the pointer desktop-<channel> and then the desktop-v<version>
         # release it names (a published release, not a pre-release, with RELEASES / the macOS feed / the AppImage and
-        # SHA256SUMS), and on edge the newest such release of the list. One bridge serves all of them: once updated to
-        # it, an app reads the v… releases like every new one.
+        # SHA256SUMS), and on edge the newest such release of the list. The promoted build's bridge release serves
+        # them: once updated to it, an app reads the v… releases like every new one.
         env:
           AT: ${{ steps.files.outputs.at }}
         run: |
           D=src/scripts/desktop-files.mjs
           until="$(node --input-type=module -e "import { LEGACY_UNTIL } from './src/scripts/desktop-files.mjs'; console.log(LEGACY_UNTIL)")"
           if [[ "$(date -u +%F)" > "$until" ]]; then echo "::warning::The bridge for apps from before ended on $until: remove this step and the pointer releases (docs/RELEASING.md)."; exit 0; fi
-          if gh release view "$TAG" -R "$R" >/dev/null 2>&1 && ! gh release view "$TAG" -R "$R" --json name --jq .name | grep -q '^Taskdesk desktop bridge'; then
-            target="$TAG" # a build from before: its own release, as always
-          else
-            # The bridge is the one release titled "Taskdesk desktop bridge (…)" (made once, below).
-            target="$(gh release list -R "$R" --limit 200 --json tagName,name --jq '.[] | select(.name | startswith("Taskdesk desktop bridge")) | .tagName' | head -1)"
-            if [ -z "$target" ]; then
-              target="$TAG"
-              notes="$(printf 'Only for desktop apps installed before the betas and releases (v…) carried the desktop files: they update to this build once, and from then on follow their channel on the v… releases. Not a download: take the newest release.\n\n<!-- bridge -->\n')"
-              gh release create "$TAG" -R "$R" --target "$(gh api "repos/$R/commits/$TAG" --jq .sha)" --title "Taskdesk desktop bridge (${TAG#desktop-v})" --notes "$notes" --latest=false
-              node $D put --release "$TAG" --tag "$TAG" --dir out
-              echo "Made the bridge $TAG for apps from before." >> "$GITHUB_STEP_SUMMARY"
-            fi
+          # The promoted build itself is the bridge: a build from before has its release already; a newer one gets
+          # one now, once (never an edge build that no channel took: apps on beta or stable must not get it).
+          target="$TAG"
+          if ! gh release view "$TAG" -R "$R" >/dev/null 2>&1; then
+            notes="$(printf 'Only for desktop apps installed before the betas and releases (v…) carried the desktop files: they update to this build once, and from then on follow their channel on the v… releases. Not a download: the files are on %s.\n\n<!-- bridge -->\n' "$AT")"
+            gh release create "$TAG" -R "$R" --target "$(gh api "repos/$R/commits/$TAG" --jq .sha)" --title "Taskdesk desktop bridge (${TAG#desktop-v})" --notes "$notes" --latest=false
+            node $D put --release "$TAG" --tag "$TAG" --dir out
+            echo "Made the bridge $TAG for apps from before." >> "$GITHUB_STEP_SUMMARY"
           fi
           pointer="desktop-$CHANNEL"
           files="Not a download: the files are on [$AT](https://github.com/$R/releases/tag/$AT)."

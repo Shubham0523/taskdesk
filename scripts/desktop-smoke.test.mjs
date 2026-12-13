@@ -202,3 +202,10 @@ test('verifyPackageVersion validates technical version and taskdesk metadata', (
   const errs = verifyPackageVersion({ version: '0.4.117', taskdesk: { version: '0.3.3', build: 117 } }, { technical: '0.4.118', version: '0.4.0', build: 118 });
   assert.equal(errs.length, 3);
 });
+
+test('a bridge release is its own kind: its app follows the v… releases', async () => {
+  const { parseReleaseInfo } = await import('./desktop-smoke-lib.mjs');
+  const bridge = parseReleaseInfo({ tag_name: 'desktop-v0.5.230', name: 'Taskdesk desktop bridge (0.5.230)', body: 'For apps from before.\n\n<!-- bridge -->\n', assets: [] });
+  assert.equal(bridge.kind, 'bridge');
+  assert.equal(parseReleaseInfo({ tag_name: 'desktop-v0.5.198', name: 'Taskdesk desktop 0.5.0 (build 198)', body: 'Notes', assets: [] }).kind, 'legacy');
+});
