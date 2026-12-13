@@ -50,7 +50,7 @@ export const SETUP_ITEMS: SetupItem[] = [
     id: 'model',
     title: 'Model account',
     about: 'The account the agents think with: Claude, Google Antigravity, OpenAI Codex, OpenRouter or a local model.',
-    manual: { open: 'accounts', label: 'Open accounts', steps: ['Settings › Accounts (⇧A)', 'Add: Claude, Google Antigravity, OpenAI Codex, OpenRouter, Ollama or LM Studio.'] },
+    manual: { open: 'accounts', label: 'Open accounts', steps: ['Settings › AI models (⇧A)', 'Add: Claude, Google Antigravity, OpenAI Codex, OpenRouter, Ollama or LM Studio.'] },
     agent: {
       how: 'Check `GET /api/setup` (login) and `GET /api/providers`. With no account: a Claude login needs the person (`claude setup-token` in the embedded terminal, or the Accounts page); another provider\'s key goes into the key store only (`taskdesk secret set <NAME>`, hidden input), then add the provider with its defaults (`POST /api/providers` with only `kind`); a custom endpoint or another address needs an admin on a shared server.',
       you: 'Sign in to the provider (Claude, ChatGPT, Google), or type an API key into a hidden prompt',

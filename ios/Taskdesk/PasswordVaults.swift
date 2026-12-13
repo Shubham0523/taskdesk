@@ -2,7 +2,7 @@ import CryptoKit
 import LocalAuthentication
 import SwiftUI
 
-/// Taskdesk's own vaults on the phone (server/pwstore.ts, docs/passwords.md): Settings › Protected › Passwords. One Face ID
+/// Taskdesk's own vaults on the phone (server/pwstore.ts, docs/passwords.md): Settings › Passwords › Your vaults. One Face ID
 /// opens this phone's keep copy of every vault's key; then the vaults read and change here, and the secrets never pass
 /// the server in the clear (the phone seals every changed field itself). A lower level needs the vault's key, so only
 /// this phone can make a vault less protected. Opening also hands the logins to iOS AutoFill (TaskdeskAutoFill).
@@ -182,11 +182,11 @@ enum PwLevel {
     }
 }
 
-/// The row in Settings › Protected.
+/// The row in Settings › Passwords.
 struct PasswordVaultsLink: View {
     var body: some View {
         Section {
-            NavigationLink { PasswordVaultsView() } label: { Label(tr("Passwords"), systemImage: "key.horizontal") }
+            NavigationLink { PasswordVaultsView() } label: { Label(tr("Your vaults"), systemImage: "key.horizontal") }
         } footer: {
             Text(tr("Your vaults in Taskdesk: open, change, and set how much agents may use them."))
         }
@@ -231,7 +231,7 @@ struct PasswordVaultsView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(tr("Passwords"))
+        .navigationTitle(tr("Your vaults"))
         .task { await s.load(store.api) }
         .refreshable { await s.load(store.api) }
         .onAppear { s.appeared() }

@@ -57,7 +57,7 @@ export function checkName(name: unknown, service: unknown = DEFAULT_SERVICE, own
   if (!SECRET_SERVICE.test(s)) throw new Error('Not a service name.');
   if (s === DEFAULT_SERVICE && KIT_OWN.has(n)) throw new Error(`${n} is the kit's own and stays on its computer.`);
   if (OWN_SERVICES.has(s)) throw new Error(`${s} is Taskdesk's own and stays on its computer.`);
-  if (s === CRED_SERVICE && !own) throw new Error(`${s} holds connector sign-ins: Taskdesk keeps them (Taskdesk › Connectors).`);
+  if (s === CRED_SERVICE && !own) throw new Error(`${s} holds connector sign-ins: Taskdesk keeps them (Settings › Connectors).`);
   return { name: n, service: s };
 }
 

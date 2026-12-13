@@ -111,7 +111,7 @@ then the app installs as an APK from the GitHub Actions run and works without pu
   VideoView). Voice messages play from `/media?voice=`.
 - Bots: the Bots section under Active from `GET /api/bots`, grouped by company like the iPhone (`Bots.kt`, tested). A
   Bot idle between wake-ups is not listed in Flows.
-- Settings › Behavior: "Open the next task after a decision" (this phone), "Working as its own chip" and Voice input
+- Settings › Behavior: "Open the next task after a decision" (this phone), "Show Working separately" and Voice input
   (the person's settings on the server, `POST /api/settings/working-chip` and `/voice`). With the chip on, the list has
   five segments (Needs you, Working, Later, Archive, Flows).
 - Settings follows the iPhone's SettingsView row for row (`ui/SettingsScreen.kt`; the pages Usage, Behavior
