@@ -28,7 +28,7 @@ import { isMultiplayer, getPerson } from './people.ts';
 import { DATA_DIR, getEvents, getTask, listTasks, onChange, type ChatEvent, type Task } from './store.ts';
 import { joinVoice, saveVoice, voiceResult } from './voice.ts';
 import { agentEntry, appendChat } from './chatlog.ts';
-import { uploadsDir } from './routes/media.ts';
+import { uploadsDir, writeUnique } from './routes/media.ts';
 import { safeFileName } from './filenames.ts';
 import { DEFAULT_SERVICE, findSecret, oldStoresRead, pw, putSecret, removeSecret, serverSecret } from './secrets.ts';
 import { archivedSecretOf } from './pwstore.ts';
@@ -590,9 +590,7 @@ export function saveFile(buf: Buffer, name: string, tag: string, person: string 
   const safe = safeFileName(name, 'file');
   const dir = path.join(uploadsDir(person), new Date().toISOString().slice(0, 10));
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `${Date.now().toString(36)}-${tag}-${safe}`);
-  fs.writeFileSync(file, buf);
-  return file;
+  return writeUnique(dir, `${Date.now().toString(36)}-${tag}-${safe}`, buf);
 }
 
 /** One message of the person from a messenger. The adapter checked the sender already. */
