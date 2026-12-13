@@ -202,6 +202,31 @@ data class ChatEvent(
      *  slimEvents), so the app builds the same steps as the web (PlanRules.kt). */
     val args: String? = null,
     val result: String? = null,
+    /** A decision stack (kind "stack", server/stack.ts; Stack.kt): its title and cards. `closed` says why it closed. */
+    val title: String? = null,
+    val cards: List<StackCard>? = null,
+)
+
+@Serializable data class StackItem(val label: String = "", val url: String? = null)
+@Serializable data class StackDecision(val option: Int = 0, val label: String = "", val reply: String? = null, val note: String? = null, val skip: List<Int>? = null, val by: String? = null, val at: Double? = null, val sent: Boolean? = null)
+@Serializable data class StackChanged(val at: Double? = null, val why: String? = null)
+/** One card of a decision stack; `state`: open, back, decided, running, done, failed, withdrawn. */
+@Serializable data class StackCard(
+    val id: String,
+    val question: String = "",
+    val context: String? = null,
+    val links: List<Link>? = null,
+    val options: List<Option> = emptyList(),
+    val explain: String? = null,
+    val risks: List<String>? = null,
+    val after: List<String>? = null,
+    val items: List<StackItem>? = null,
+    val rev: Int = 1,
+    val state: String = "open",
+    val decision: StackDecision? = null,
+    val note: String? = null,
+    val link: Link? = null,
+    val changed: StackChanged? = null,
 )
 
 /** A folder for a new task (GET /api/folders). */

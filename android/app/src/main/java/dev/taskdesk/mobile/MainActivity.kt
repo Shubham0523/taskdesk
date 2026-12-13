@@ -627,6 +627,8 @@ class MainActivity : ComponentActivity() {
         openUrl = { url -> LinkOpening.open(this, url) },
         openBrowser = openBrowser,
         answer = store::answer,
+        stackPick = { st, c, k, note, skip, failed -> store.stackPick(id, st, c, k, note, skip, failed) },
+        stackUndo = { st, c -> store.stackUndo(id, st, c) },
     )
 
     /** Ctrl shortcuts reach the screen before any text field (Ctrl+Enter is the reply box's own, Composer.kt). */

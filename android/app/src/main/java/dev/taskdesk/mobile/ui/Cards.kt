@@ -67,6 +67,9 @@ class CardActions(
     val openBrowser: (String?) -> Unit = {},
     /** The card's form sent, or a card with several questions (`more`): the text as one answer to the card (MultiAsk.text). */
     val answer: (ChatEvent, String) -> Unit = { _, _ -> },
+    /** The decision stack (StackCards.kt): a pick (`failed` brings the card back when the server refuses it) and undo. */
+    val stackPick: (stack: ChatEvent, card: dev.taskdesk.mobile.api.StackCard, option: Int, note: String?, skip: List<Int>, failed: () -> Unit) -> Unit = { _, _, _, _, _, _ -> },
+    val stackUndo: (stack: ChatEvent, card: dev.taskdesk.mobile.api.StackCard) -> Unit = { _, _ -> },
 )
 
 /** The open card folded to one line (Cards.cardFolded): the person sent something while it stays open, so their
