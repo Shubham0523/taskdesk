@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, type StackCard, type Task } from "./api.ts";
 import { Badge, Button, Kbd } from "./ui.tsx";
 import { Md } from "./md.tsx";
+import { Checkbox } from "./components/ui/checkbox.tsx";
+import { Textarea } from "./components/ui/textarea.tsx";
 import { LinkChips } from "./Chat.tsx";
 import { useT } from "./i18n.ts";
 import { record } from "./undo.ts";
@@ -166,7 +168,7 @@ export function StackDock({ task, stack }: { task: Task; stack: StackEv }) {
             <div className="stack-items">
               {card.items.map((it, i) => (
                 <label key={it.label + i} className="stack-item">
-                  <input type="checkbox" checked={!leftOut.includes(i)} disabled={!waitingCard(card)} onChange={(e) => setLeftOut((l) => (e.target.checked ? l.filter((x) => x !== i) : [...l, i]))} />
+                  <Checkbox checked={!leftOut.includes(i)} disabled={!waitingCard(card)} onCheckedChange={(on) => setLeftOut((l) => (on === true ? l.filter((x) => x !== i) : [...l, i]))} />
                   {it.url ? (
                     <a href={it.url} target="_blank" rel="noreferrer">
                       {it.label}
@@ -218,6 +220,7 @@ export function StackDock({ task, stack }: { task: Task; stack: StackEv }) {
             <div className="dock-opts">
               {card.options.map((o, k) => (
                 <div className="dock-opt-wrap" key={o.label + k}>
+                  {/* design-lint: allow the same option button as the question card's (Dock.tsx), shared look in dock-opt */}
                   <button
                     type="button"
                     className={`dock-opt${k === 0 ? " first" : ""}`}
@@ -237,7 +240,7 @@ export function StackDock({ task, stack }: { task: Task; stack: StackEv }) {
             </div>
           )}
           {!decidedView && noteOpen && (
-            <textarea className="stack-note-field" rows={2} value={note} autoFocus placeholder={tr("A note with your pick (optional)")} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === "Escape" && (e.currentTarget.blur(), e.stopPropagation())} />
+            <Textarea className="stack-note-field" rows={2} value={note} autoFocus placeholder={tr("A note with your pick (optional)")} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === "Escape" && (e.currentTarget.blur(), e.stopPropagation())} />
           )}
         </div>
       )}
