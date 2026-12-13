@@ -20,7 +20,7 @@ import { modelFor } from './accounts.ts';
 import { listAccounts } from '../accounts.ts';
 import { folders, gitInfoAs } from './system.ts';
 import { FileError, changesOf, readPath, writePath } from '../taskfiles.ts';
-import { jobZone, timeLabel, zoneOrNull } from '../cronzone.ts';
+import { jobZone, personZone, timeLabel, zoneOrNull } from '../cronzone.ts';
 import { askSmall, nextCron, stateFileOf, cancelQueued, runJobNow, sendNow, forkAt, handoverNote, laterTitle, renameForLater, rewind, rewindPreview, retryVoiceMessage, cancelVoiceMessage, send, startHeld, stop, isRunning, summarize } from '../runner.ts';
 import { ownerName } from '../tools.ts';
 import { elsewhereProblem, engineOf, getProvider, runsElsewhere, inferProvider, listProviders, providerModels, providerStatus, label as modelLabel } from '../providers.ts';
@@ -93,12 +93,16 @@ export function resolveRemind(task: Task, body: Record<string, unknown>, now = D
     askId = ask.id;
   }
   // Words ("tomorrow 9:00", "mon 9am") are a wall-clock time of the person who clicks: the app reads them in its own
-  // time zone and sends that `until`, so keep it; the server's zone is only the fallback for a click without one.
+  // time zone and sends that `until`, so keep it; else they are read in the click's zone or the person's saved zone.
   // Relative and ISO times mean the same everywhere and count from the click, so the server reads those itself.
   // The iPhone sends `until: 0` for words it cannot read itself (RemindTime.of): that is a click without one too.
   const clicked = Number(body.until);
-  const words = typeof at === 'string' && !/^\d+$/.test(at.trim()) && !/^\+|^\d{4}-\d{2}-\d{2}T/.test(at.trim());
-  const until = words && Number.isFinite(clicked) && clicked > 0 ? clicked : typeof at === 'string' && !/^\d+$/.test(at.trim()) ? remindAtOf(at, now) : Number(at);
+  const until = typeof at === 'string' && !/^\d+$/.test(at.trim())
+    ? remindAtOf(at, now, {
+        timeZone: zoneOrNull(body.tz) ?? personZone(task.owner),
+        clickedAt: body.until !== undefined && Number.isFinite(clicked) && clicked > 0 ? clicked : undefined,
+      })
+    : Number(at);
   if (until === null || !Number.isFinite(until) || until <= now) return { error: 'Pick a time in the future.' };
   return { until, then: reply ? { reply, ...(askId ? { askId } : {}) } : null, ...(title ? { title: title.slice(0, 90) } : {}) };
 }
@@ -109,6 +113,7 @@ export function resolveRemind(task: Task, body: Record<string, unknown>, now = D
  * A workflow task stays clean: a reminder with follow-up work goes into a task of its own (splitReminder).
  */
 async function remindTask(ctx: Ctx, task: Task, until: number, then: Task['remindThen'], title?: string, tz?: unknown): Promise<{ newTaskId?: string; error?: string }> {
+  tz = zoneOrNull(tz) ?? personZone(task.owner);
   if (task.workflow?.jobs?.length && then?.reply) return splitReminder(ctx, task, until, then, title, tz);
   updateTask(task.id, { remindAt: until, remindThen: then ?? null, status: task.status === 'archived' ? 'input' : task.status });
   activity(task.id, 'remind', `Reminder set for ${remindLabel(until, tz)}${then ? ', then the agent goes on' : ''}`, { by: byOf(ctx, task.id) });
@@ -164,10 +169,10 @@ export function archiveSideChats(main: Task, on: boolean) {
 }
 
 /** The first message of a task split off for a reminder: the follow-up, where it comes from, and its due time. */
-export function reminderPrompt(from: Pick<Task, 'id' | 'title' | 'brief'>, reply: string, until: number): string {
+export function reminderPrompt(from: Pick<Task, 'id' | 'title' | 'brief'>, reply: string, until: number, tz?: unknown): string {
   return `${reply}
 
-(A reminder for ${remindLabel(until)}, split off from the Taskdesk workflow task “${from.title}” (${from.id}) so that the workflow keeps only its recurring runs.${from.brief ? ` That task's goal: ${from.brief}` : ''} Its chat has the background: read it with the Taskdesk API (api GET /api/tasks/${from.id}/events) when this message is not enough.)`;
+(A reminder for ${remindLabel(until, tz)}, split off from the Taskdesk workflow task “${from.title}” (${from.id}) so that the workflow keeps only its recurring runs.${from.brief ? ` That task's goal: ${from.brief}` : ''} Its chat has the background: read it with the Taskdesk API (api GET /api/tasks/${from.id}/events) when this message is not enough.)`;
 }
 
 /**
@@ -180,7 +185,7 @@ async function splitReminder(ctx: Ctx, task: Task, until: number, then: NonNulla
   const m = await sameModel(task);
   if ('error' in m) return m;
   const { want, routed, model } = m;
-  const prompt = reminderPrompt(task, then.reply, until);
+  const prompt = reminderPrompt(task, then.reply, until, tz);
   // The same reminder (same follow-up, same time) that still waits is the one the person asked for: no second task.
   const twin = listTasks().find((t) => t.parentTaskId === task.id && t.status === 'input' && t.remindAt === until && t.remindThen?.reply === prompt);
   if (twin) {
@@ -1314,7 +1319,7 @@ export function register(router: Router) {
         }
         if (action === 'context') {
           // `full`: the model's whole 1M window for this task; `default` (or anything else): back to 400k.
-          // The person's own default (Settings › Behavior › Compact at, fullContext) holds when the task has none.
+          // The person's own default (Settings › Tasks and replies › Compact at, fullContext) holds when the task has none.
           const full = body.window === 'full' || body.window === FULL_WINDOW;
           const personFull = task.channel !== 'whatsapp' && getSettings(task.owner ?? currentPerson()).fullContext;
           const isFull = task.contextWindow ? task.contextWindow >= FULL_WINDOW : personFull;
@@ -1469,7 +1474,7 @@ export function register(router: Router) {
             return json(res, 200, { ok: true, bot: null });
           }
           if (task.incognito || task.channel) return json(res, 400, { error: 'This task cannot be a Bot.' });
-          if (!task.bot && !botsShown(ctx.person)) return json(res, 403, { error: 'Bots are turned off for you (Settings › Behavior › Show Bots, or TASKDESK_BOTS on the server).' });
+          if (!task.bot && !botsShown(ctx.person)) return json(res, 403, { error: 'Bots are turned off for you (Settings › Tasks and replies › Show Bots, or TASKDESK_BOTS on the server).' });
           // Hand the Bot over (`owner`): an offer to someone on its team; it changes hands only when they take it
           // (take-bot). Only the owner's own click: never an agent (a text an agent reads must not give a Bot away).
           const wantOwner = typeof body.owner === 'string' && body.owner ? body.owner : null;
