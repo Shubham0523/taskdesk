@@ -68,7 +68,8 @@ const MAX_EVENTS = 400;
 const MAX_TEXT = 20_000;
 const MAX_ALL = 600_000;
 
-const cut = (s: unknown, n = MAX_TEXT) => (typeof s === 'string' ? (s.length > n ? `${s.slice(0, n)}…` : s) : '');
+// A cut never ends on the first half of an emoji: a lone half is not text, and strict model APIs refuse it.
+const cut = (s: unknown, n = MAX_TEXT) => (typeof s === 'string' ? (s.length > n ? `${s.slice(0, n).replace(/[\uD800-\uDBFF]$/, '')}…` : s) : '');
 
 /** The setup session's chat as it moves: the person's messages, the agent's text, cards (as answered) and done
  *  reports; no tool calls (they name this computer's files), no hidden (rewound) rows, no cards Dreamshift itself made. The newest at most MAX_EVENTS,
