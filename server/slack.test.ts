@@ -223,6 +223,8 @@ test('mrkdwn: no mark rule runs inside an address, a link\'s or a bare one', () 
   assert.equal(sl.toSlack('Fixed in [__init__.py](https://example.com/pkg/__init__.py), **done**'), 'Fixed in <https://example.com/pkg/__init__.py|*init*.py>, *done*');
   assert.equal(sl.toSlack('Open https://example.com/pkg/__init__.py now'), 'Open https://example.com/pkg/__init__.py now');
   assert.equal(sl.toSlack('**https://example.com/a_b_c**'), '*https://example.com/a_b_c*');
+  assert.equal(sl.toSlack('Open HTTPS://example.com/pkg/__init__.py now'), 'Open HTTPS://example.com/pkg/__init__.py now');
+  assert.equal(sl.toSlack('Fixed in [__init__.py](HTTPS://example.com/pkg/__init__.py)'), 'Fixed in <HTTPS://example.com/pkg/__init__.py|*init*.py>');
 });
 
 test('mrkdwn: a star with a space next to it stays a star (a glob, a product); *word* is still italic', () => {

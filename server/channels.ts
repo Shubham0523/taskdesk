@@ -286,9 +286,9 @@ export const unbold = (h: string) => h.replace(/\*\*(.+?)\*\*/g, '$1').replace(/
 /** Bare web addresses in the text, each replaced by `aside(url)`, so no mark rule (`__init__`, `*`, `~~`) runs inside
  *  one: `…/pkg/__init__.py` stays a working address. As GitHub's autolinks: the address ends before a space or `<`,
  *  and the punctuation that ends a sentence after it (`.`, `,`, `)` without its `(`, a closing `**`) is not part of it.
- *  The `\u0000` of a part set aside already ends it too. */
+ *  The `\u0000` of a part set aside already ends it too. The scheme is case-insensitive (`HTTPS://`), as in mail. */
 export function asideUrls(s: string, aside: (url: string) => string): string {
-  return s.replace(/https?:\/\/[^\s<>\u0000]+/g, (m) => {
+  return s.replace(/https?:\/\/[^\s<>\u0000]+/gi, (m) => {
     let url = m;
     for (;;) {
       const end = /[.,:;!?*_~'"]+$/.exec(url);
@@ -297,7 +297,7 @@ export function asideUrls(s: string, aside: (url: string) => string): string {
       else if (url.endsWith(')') && url.split('(').length < url.split(')').length) url = url.slice(0, -1);
       else break;
     }
-    return /^https?:\/\/./.test(url) ? aside(url) + m.slice(url.length) : m;
+    return /^https?:\/\/./i.test(url) ? aside(url) + m.slice(url.length) : m;
   });
 }
 

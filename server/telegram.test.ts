@@ -168,6 +168,8 @@ test('Telegram HTML: no mark rule runs inside an address, a link\'s or a bare on
   assert.equal(tg.toTelegram('See https://example.com/~~a~~/*b*/c.'), 'See https://example.com/~~a~~/*b*/c.');
   assert.equal(tg.toTelegram('**https://example.com/a_b_c**'), '<b>https://example.com/a_b_c</b>');
   assert.equal(tg.toTelegram('(see https://example.com/x_(y)_z)'), '(see https://example.com/x_(y)_z)');
+  assert.equal(tg.toTelegram('Open HTTPS://example.com/pkg/__init__.py now'), 'Open HTTPS://example.com/pkg/__init__.py now');
+  assert.equal(tg.toTelegram('Fixed in [__init__.py](HTTPS://example.com/pkg/__init__.py)'), 'Fixed in <a href="HTTPS://example.com/pkg/__init__.py"><b>init</b>.py</a>');
 });
 
 test('Telegram HTML: a star with a space next to it stays a star (a glob, a product); *word* is still bold', () => {

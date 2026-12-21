@@ -255,6 +255,9 @@ test('toChatText: no mark rule runs inside an address, a link\'s or a bare one',
   assert.equal(ch.toChatText('Open https://example.com/pkg/__init__.py now'), 'Open https://example.com/pkg/__init__.py now');
   assert.equal(ch.toChatText('**https://example.com/a_b_c**.'), '*https://example.com/a_b_c*.');
   assert.equal(ch.toChatText('[https://example.com/__a__](https://example.com/__a__)'), 'https://example.com/__a__');
+  // The scheme is case-insensitive, as in mail (mailview.ts): an uppercase or mixed-case address is an address too.
+  assert.equal(ch.toChatText('Open HTTPS://example.com/pkg/__init__.py now'), 'Open HTTPS://example.com/pkg/__init__.py now');
+  assert.equal(ch.toChatText('See Https://example.com/a_b_c.'), 'See Https://example.com/a_b_c.');
 });
 
 test('asideUrls: the address ends before the punctuation that ends a sentence', () => {
@@ -265,6 +268,8 @@ test('asideUrls: the address ends before the punctuation that ends a sentence', 
   assert.equal(set('**https://example.com/x**, then'), '**[https://example.com/x]**, then');
   assert.equal(set('&lt;https://example.com/x&gt;'), '&lt;[https://example.com/x]&gt;');
   assert.equal(set('just https:// alone'), 'just https:// alone');
+  assert.equal(set('see HTTPS://Example.com/A.'), 'see [HTTPS://Example.com/A].');
+  assert.equal(set('just HTTP:// alone'), 'just HTTP:// alone');
 });
 
 test('toChatText: an autolink keeps its address, a type in angle brackets stays, HTML tags go', () => {
