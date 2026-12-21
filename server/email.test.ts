@@ -213,3 +213,12 @@ test('a card goes out by email with its choices once', async () => {
     else process.env.TASKDESK_EMAIL_PLAIN = plain;
   }
 });
+
+test('withRest: the rest of a long mail is cut without half an emoji', () => {
+  // A forwarded thread whose cut falls right after the first half of an emoji: the agent's message would carry a lone
+  // half, which is not text (strict model APIs refuse it).
+  const rest = `${'a'.repeat(7_999)}😀${'b'.repeat(50)}`;
+  const out = withRest('Please look', rest);
+  assert.ok(out.isWellFormed(), 'no lone surrogate at the cut');
+  assert.match(out, /a{7999}\n… \(\d+ more characters\)/);
+});
