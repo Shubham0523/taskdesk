@@ -652,6 +652,19 @@ test('a delivery goes to the open task whose agent produced one of its links', a
   store.flushTasks(); // before after() removes the data folder
 });
 
+test('a link the agent wrote in a Chinese sentence or in curly quotes still routes a delivery to its task', async () => {
+  const store = await import('./store.ts');
+  const pr = 'https://github.com/acme/zh/pull/7';
+  const links = webhooks.deliveryLinks(JSON.stringify({ pull_request: { html_url: pr } }));
+  const zh = store.createTask({ prompt: 'zh', cwd: tmpDir, model: 'sonnet', title: 'zh' }).id;
+  store.addEvent(zh, { kind: 'assistant', text: `已创建拉取请求：${pr}。请审阅` });
+  assert.deepEqual(webhooks.taskForLinks(null, links), { taskId: zh, link: pr }, 'a full stop and the next word, no space between');
+  const quoted = 'https://github.com/acme/zh/pull/8';
+  const q = store.createTask({ prompt: 'q', cwd: tmpDir, model: 'sonnet', title: 'q' }).id;
+  store.addEvent(q, { kind: 'assistant', text: `Opened “${quoted}”.` });
+  assert.deepEqual(webhooks.taskForLinks(null, [quoted]), { taskId: q, link: quoted }, 'a closing curly quote');
+});
+
 test('webhook base: a request through the phone listener is told apart (its address is not the web address)', () => {
   const at = (localPort: number) => ({ socket: { localPort }, headers: {} }) as unknown as import('node:http').IncomingMessage;
   assert.equal(routes.viaPhoneListener(at(5272)), true);

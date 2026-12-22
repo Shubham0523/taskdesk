@@ -1260,7 +1260,9 @@ function syncPrs(taskId: string, text: string) {
 
 /** The events whose links the task's agent produced: its text, its tools' input and output, its done card. */
 const AGENT_KINDS = new Set<ChatEvent['kind']>(['assistant', 'tool', 'done']);
-const LINK = /https:\/\/[^\s"'`<>()[\]{}\\|^]+/gi;
+// Chinese sentence punctuation ends a link too, as in mail (linkify) and calendar links: a Chinese sentence puts no space
+// after it.
+const LINK = /https:\/\/[^\s"'`<>()[\]{}\\|^，。；！？、【】（）]+/gi;
 const LINKS_MAX = 1000;
 /** Per task, the https links its agent produced (linksIn): incoming webhooks send a delivery that names one into that
  *  task (taskForLinks in webhooks.ts). Memory only: built from the events on the first ask, kept in step after that. */
@@ -1271,7 +1273,7 @@ export function linksIn(text: string): string[] {
   if (!text.includes('https://')) return [];
   const out = new Set<string>();
   for (const m of text.matchAll(LINK)) {
-    const u = m[0].replace(/#.*$/, '').replace(/[.,;:!?*_'"]+$/, '').replace(/\/+$/, '').toLowerCase();
+    const u = m[0].replace(/#.*$/, '').replace(/[.,;:!?*_'"’”]+$/, '').replace(/\/+$/, '').toLowerCase();
     if (u.length > 12) out.add(u);
   }
   return [...out];
